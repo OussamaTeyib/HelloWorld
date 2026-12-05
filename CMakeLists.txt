@@ -388,11 +388,15 @@ foreach(ABI IN LISTS APP_TARGET_ABIS)
 endforeach()
 
 # For release builds, use environment variables if provided
-if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND DEFINED ENV{STORE_FILE} AND DEFINED ENV{STORE_PASSWORD} AND DEFINED ENV{KEY_ALIAS})
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND DEFINED ENV{STORE_FILE} AND DEFINED ENV{STORE_PASSWORD} AND DEFINED ENV{KEY_ALIAS_K0} AND DEFINED ENV{KEY_ALIAS_C_K1} AND DEFINED ENV{KEY_ALIAS_PQC_K1} AND DEFINED ENV{KEY_LINEAGE_C_K1} AND DEFINED ENV{KEY_LINEAGE_PQC_K1})
   # Use credentials from environment variables
   set(APP_STORE_FILE "$ENV{STORE_FILE}")
   set(APP_STORE_PASSWORD "$ENV{STORE_PASSWORD}")
-  set(APP_KEY_ALIAS "$ENV{KEY_ALIAS}")
+  set(APP_KEY_ALIAS_K0 "$ENV{KEY_ALIAS_K0}")
+  set(APP_KEY_ALIAS_C_K1 "$ENV{KEY_ALIAS_C_K1}")
+  set(APP_KEY_ALIAS_PQC_K1 "$ENV{KEY_ALIAS_PQC_K1}")
+  set(APP_KEY_LINEAGE_C_K1 "$ENV{KEY_LINEAGE_C_K1}")
+  set(APP_KEY_LINEAGE_PQC_K1 "$ENV{KEY_LINEAGE_PQC_K1}")
 
   # For key password, use KEY_PASSWORD environment variable if provided
   if(DEFINED ENV{KEY_PASSWORD})
@@ -412,7 +416,7 @@ else()
   # Use SDK debug keystore
   set(APP_STORE_FILE "${USER_HOME}/.android/debug.keystore")
   set(APP_STORE_PASSWORD "android")
-  set(APP_KEY_ALIAS "androiddebugkey")
+  set(APP_KEY_ALIAS_K0 "androiddebugkey")
   set(APP_KEY_PASSWORD "android")
 
   # Create the keystore if it doesn't exist
@@ -423,7 +427,7 @@ else()
               -genkeypair
               -keystore ${APP_STORE_FILE}
               -storepass ${APP_KEY_PASSWORD}
-              -alias ${APP_KEY_ALIAS}
+              -alias ${APP_KEY_ALIAS_K0}
               -keypass ${APP_KEY_PASSWORD}
               -dname "CN=Android Debug,O=Android,C=US"
               -keyalg RSA
@@ -433,21 +437,45 @@ else()
   endif()
 endif()
 
-# Sign the APK packages
-foreach(ABI IN LISTS APP_TARGET_ABIS)
-  add_custom_command(
-    OUTPUT "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk"
-           "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk.idsig"
-    COMMAND apksigner sign
-            --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-            --ks-key-alias "${APP_KEY_ALIAS}" --key-pass pass:"${APP_KEY_PASSWORD}"
-            --out "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk"
-            "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_${ABI}.aligned.apk"
-    DEPENDS "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_${ABI}.aligned.apk"
-    COMMENT "Signing APK package (${ABI})"
-  )
-  add_custom_target(sign_apk_${ABI} ALL DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk")
-endforeach()
+# For release builds, use v3.2 signature scheme to sign APK packages
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND DEFINED APP_KEY_ALIAS_C_K1 AND DEFINED APP_KEY_ALIAS_PQC_K1 AND DEFINED APP_KEY_LINEAGE_C_K1 AND DEFINED APP_KEY_LINEAGE_PQC_K1)
+  foreach(ABI IN LISTS APP_TARGET_ABIS)
+    add_custom_command(
+      OUTPUT "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk"
+             "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk.idsig"
+      COMMAND apksigner sign
+              --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+              --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
+              --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+              --ks-key-alias "${APP_KEY_ALIAS_C_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+              --signer-lineage "${APP_KEY_LINEAGE_C_K1}" --hybrid-signer-role classical
+              --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+              --ks-key-alias "${APP_KEY_ALIAS_PQC_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+              --signer-lineage "${APP_KEY_LINEAGE_PQC_K1}" --hybrid-signer-role pqc
+              --out "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk"
+              "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_${ABI}.aligned.apk"
+      DEPENDS "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_${ABI}.aligned.apk"
+      COMMENT "Signing APK package (${ABI})"
+    )
+    add_custom_target(sign_apk_${ABI} ALL DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk")
+  endforeach()
+# For debug builds, use debug keystore
+else()
+  foreach(ABI IN LISTS APP_TARGET_ABIS)
+    add_custom_command(
+      OUTPUT "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk"
+             "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk.idsig"
+      COMMAND apksigner sign
+              --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+              --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
+              --out "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk"
+              "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_${ABI}.aligned.apk"
+      DEPENDS "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_${ABI}.aligned.apk"
+      COMMENT "Signing APK package (${ABI})"
+    )
+    add_custom_target(sign_apk_${ABI} ALL DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk")
+  endforeach()
+endif()
 
 # Install the APK packages on the connected device
 foreach(ABI IN LISTS APP_TARGET_ABIS)
@@ -503,7 +531,7 @@ add_custom_command(
           -keystore "${APP_STORE_FILE}" -storepass "${APP_STORE_PASSWORD}"
           -signedjar "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
           "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}.unsigned.aab"
-          "${APP_KEY_ALIAS}"
+          "${APP_KEY_ALIAS_K0}"
   DEPENDS "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}.binary-format.optimized.ap_"
           ${APP_ALL_SHARED_LIBS}
   COMMENT "Creating AAB bundle"
@@ -528,7 +556,7 @@ add_custom_command(
           --bundle="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
           --output="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks"
           --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-          --ks-key-alias "${APP_KEY_ALIAS}" --key-pass pass:"${APP_KEY_PASSWORD}"
+          --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
           --overwrite
   DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
   COMMENT "Creating universal APK set"
@@ -542,7 +570,7 @@ add_custom_command(
           --bundle="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
           --output="${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.apks"
           --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-          --ks-key-alias "${APP_KEY_ALIAS}" --key-pass pass:"${APP_KEY_PASSWORD}"
+          --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
           --connected-device
           --overwrite
   DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"

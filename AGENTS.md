@@ -212,15 +212,23 @@ All tools must be available on the system `PATH`. For JAR-based tools (`manifest
 
 ### Release signing environment variables
 
-| Variable         | Description                                            |
-|------------------|--------------------------------------------------------|
-| `STORE_FILE`     | Absolute path to the `.jks` / `.p12` keystore          |
-| `STORE_PASSWORD` | Keystore password                                      |
-| `KEY_ALIAS`      | Key alias inside the keystore                          |
-| `KEY_PASSWORD`   | Key password (falls back to `STORE_PASSWORD` if unset) |
+| Variable             | Description                                            |
+|----------------------|--------------------------------------------------------|
+| `STORE_FILE`         | Absolute path to the `.jks` / `.p12` keystore          |
+| `STORE_PASSWORD`     | Keystore password                                      |
+| `KEY_ALIAS_K0`       | K0 signing key alias                                   |
+| `KEY_ALIAS_C_K1`     | Classical K1 signing key alias                         |
+| `KEY_ALIAS_PQC_K1`   | Post-quantum K1 signing key alias                      |
+| `KEY_LINEAGE_C_K1`   | Absolute path to the classical K1 lineage file         |
+| `KEY_LINEAGE_PQC_K1` | Absolute path to the post-quantum K1 lineage file      |
+| `KEY_PASSWORD`       | Key password (falls back to `STORE_PASSWORD` if unset) |
 
 If none of these are set, the build falls back to the **debug keystore** (
 `~/.android/debug.keystore`), creating it automatically with `keytool` if it does not exist.
+
+Release APK packages use an Android `v3.2` hybrid signature with the K0, classical K1, and
+post-quantum K1 signers when all hybrid-signing variables are set. Debug builds use the standard
+single-signer debug keystore.
 
 ### Configuring the build
 
