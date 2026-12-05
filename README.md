@@ -45,9 +45,12 @@ If you want to use your own signing key for release builds, set the following en
 
 - **STORE_FILE** — Path to the keystore
 - **STORE_PASSWORD** — Keystore password
-- **KEY_ALIAS** — Alias of the key in the keystore
+- **KEY_ALIAS_K0** — Alias of the K0 signing key
+- **KEY_ALIAS_C_K1** — Alias of the classical K1 signing key
+- **KEY_ALIAS_PQC_K1** — Alias of the post-quantum K1 signing key
+- **KEY_LINEAGE_C_K1** — Path to the classical K1 lineage file
+- **KEY_LINEAGE_PQC_K1** — Path to the post-quantum K1 lineage file
 - **KEY_PASSWORD** *(optional)* — Key password (default: **STORE_PASSWORD**)
-
 ### Build Instructions
 
 1. **Set up the repository**:
