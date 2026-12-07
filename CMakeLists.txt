@@ -550,32 +550,123 @@ add_custom_target(install_aab
 add_dependencies(install_aab install_apks_connected_device)
 
 # Create a universal APK set
-add_custom_command(
-  OUTPUT "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks"
-  COMMAND bundletool build-apks
-          --bundle="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
-          --output="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks"
-          --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-          --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
-          --overwrite
-  DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
-  COMMENT "Creating universal APK set"
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND DEFINED APP_KEY_ALIAS_C_K1 AND DEFINED APP_KEY_ALIAS_PQC_K1 AND DEFINED APP_KEY_LINEAGE_C_K1 AND DEFINED APP_KEY_LINEAGE_PQC_K1)
+  add_custom_command(
+    OUTPUT "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_universal.unsigned.apks"
+           "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks"
+    # Build the universal APK set from the AAB bundle
+    COMMAND bundletool build-apks
+            --bundle="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
+            --output="${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_universal.unsigned.apks"
+            --overwrite
+    # Unzip the APK set
+    COMMAND ${CMAKE_COMMAND} -E remove_directory "${APP_INTERM_DIR}/apk_set/universal"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${APP_INTERM_DIR}/apk_set/universal"
+    COMMAND unzip -q
+            "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_universal.unsigned.apks"
+            -d "${APP_INTERM_DIR}/apk_set/universal"
+    # Align all APKs in the set
+    COMMAND fd
+            . "${APP_INTERM_DIR}/apk_set/universal"
+            -I -tf -e apk
+            -x zipalign -f -P 16 4 {} {.}.aligned.apk
+    # Sign all APKs in the set
+    COMMAND fd
+            . "${APP_INTERM_DIR}/apk_set/universal"
+            -I -tf -e apk -E '*aligned.apk'
+            -x apksigner sign
+            --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+            --ks-key-alias "${APP_KEY_ALIAS_C_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --signer-lineage "${APP_KEY_LINEAGE_C_K1}" --hybrid-signer-role classical
+            --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+            --ks-key-alias "${APP_KEY_ALIAS_PQC_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --signer-lineage "${APP_KEY_LINEAGE_PQC_K1}" --hybrid-signer-role pqc
+            --v4-signing-enabled false
+            --out {}
+            {.}.aligned.apk
+    # Zip the signed APKs into a single APK set
+    COMMAND ${CMAKE_COMMAND} -E remove -f "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks"
+    COMMAND ${CMAKE_COMMAND} -E chdir "${APP_INTERM_DIR}/apk_set/universal"
+            zip -q -0 -r "${CMAKE_BINARY_DIR}/${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks" . -x '*aligned.apk'
+    DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
+    COMMENT "Creating universal APK set"
+  )
+else()
+  add_custom_command(
+    OUTPUT "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks"
+    COMMAND bundletool build-apks
+            --bundle="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
+            --output="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks"
+            --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --overwrite
+    DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
+    COMMENT "Creating universal APK set"
 )
+endif()
 add_custom_target(create_apks_universal DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks")
 
 # Create an APK set specific to the connected device
-add_custom_command(
-  OUTPUT "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.apks"
-  COMMAND bundletool build-apks
-          --bundle="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
-          --output="${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.apks"
-          --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-          --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
-          --connected-device
-          --overwrite
-  DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
-  COMMENT "Creating connected device's APK set"
-)
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND DEFINED APP_KEY_ALIAS_C_K1 AND DEFINED APP_KEY_ALIAS_PQC_K1 AND DEFINED APP_KEY_LINEAGE_C_K1 AND DEFINED APP_KEY_LINEAGE_PQC_K1)
+  add_custom_command(
+    OUTPUT "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.unsigned.apks"
+           "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.apks"
+    # Build the connected device APK set from the AAB bundle
+    COMMAND bundletool build-apks
+            --bundle="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
+            --output="${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.unsigned.apks"
+            --connected-device
+            --overwrite
+    # Unzip the APK set
+    COMMAND ${CMAKE_COMMAND} -E remove_directory "${APP_INTERM_DIR}/apk_set/connected_device"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${APP_INTERM_DIR}/apk_set/connected_device"
+    COMMAND unzip -q
+            "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.unsigned.apks"
+            -d "${APP_INTERM_DIR}/apk_set/connected_device"
+    # Align all APKs in the set
+    COMMAND fd
+            . "${APP_INTERM_DIR}/apk_set/connected_device"
+            -I -tf -e apk
+            -x zipalign -f -P 16 4 {} {.}.aligned.apk
+    # Sign all APKs in the set
+    COMMAND fd
+            . "${APP_INTERM_DIR}/apk_set/connected_device"
+            -I -tf -e apk -E '*aligned.apk'
+            -x apksigner sign
+            --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+            --ks-key-alias "${APP_KEY_ALIAS_C_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --signer-lineage "${APP_KEY_LINEAGE_C_K1}" --hybrid-signer-role classical
+            --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+            --ks-key-alias "${APP_KEY_ALIAS_PQC_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --signer-lineage "${APP_KEY_LINEAGE_PQC_K1}" --hybrid-signer-role pqc
+            --v4-signing-enabled false
+            --out {}
+            {.}.aligned.apk
+    # Zip the signed APKs into a single APK set
+    COMMAND ${CMAKE_COMMAND} -E remove -f "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.apks"
+    COMMAND ${CMAKE_COMMAND} -E chdir "${APP_INTERM_DIR}/apk_set/connected_device"
+            zip -q -0 -r "${CMAKE_BINARY_DIR}/${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.apks" . -x '*aligned.apk'
+    DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
+    COMMENT "Creating connected device's APK set"
+  )
+else()
+  add_custom_command(
+    OUTPUT "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.apks"
+    COMMAND bundletool build-apks
+            --bundle="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
+            --output="${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.apks"
+            --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
+            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --connected-device
+            --overwrite
+    DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
+    COMMENT "Creating connected device's APK set"
+  )
+endif()
 add_custom_target(create_apks_connected_device DEPENDS "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.apks")
 
 # Install the universal APK set on the connected device
@@ -702,6 +793,7 @@ add_custom_target(export_spec DEPENDS "${APP_INTERM_DIR}/connected-device-spec.j
 set(APP_UNTRACKED_INTERM_FILES
   "${APP_COMPILED_RES_DIR}"
   "${APP_INTERM_DIR}/manifest"
+  "${APP_INTERM_DIR}/apk_set"
   "${APP_INTERM_DIR}/extracted_apks"
 )
 set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_CLEAN_FILES "${APP_UNTRACKED_INTERM_FILES}")
