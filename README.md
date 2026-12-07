@@ -51,6 +51,7 @@ If you want to use your own signing key for release builds, set the following en
 - **KEY_LINEAGE_C_K1** — Path to the classical K1 lineage file
 - **KEY_LINEAGE_PQC_K1** — Path to the post-quantum K1 lineage file
 - **KEY_PASSWORD** *(optional)* — Key password (default: **STORE_PASSWORD**)
+
 ### Build Instructions
 
 1. **Set up the repository**:

@@ -387,9 +387,27 @@ foreach(ABI IN LISTS APP_TARGET_ABIS)
   add_custom_target(align_apk_${ABI} ALL DEPENDS "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_${ABI}.aligned.apk")
 endforeach()
 
-# For release builds, use environment variables if provided
-if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND DEFINED ENV{STORE_FILE} AND DEFINED ENV{STORE_PASSWORD} AND DEFINED ENV{KEY_ALIAS_K0} AND DEFINED ENV{KEY_ALIAS_C_K1} AND DEFINED ENV{KEY_ALIAS_PQC_K1} AND DEFINED ENV{KEY_LINEAGE_C_K1} AND DEFINED ENV{KEY_LINEAGE_PQC_K1})
-  # Use credentials from environment variables
+# For release builds, Use credentials from environment variables if provided
+set(APP_USE_HYBRID_SIGNING OFF)
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+  set(REQUIRED_SIGNING_ENV_VARS
+    STORE_FILE
+    STORE_PASSWORD
+    KEY_ALIAS_K0
+    KEY_ALIAS_C_K1
+    KEY_ALIAS_PQC_K1
+    KEY_LINEAGE_C_K1
+    KEY_LINEAGE_PQC_K1
+  )
+  set(APP_USE_HYBRID_SIGNING ON)
+  foreach(ENV_VAR IN LISTS REQUIRED_SIGNING_ENV_VARS)
+    if(NOT DEFINED ENV{${ENV_VAR}})
+      set(APP_USE_HYBRID_SIGNING OFF)
+    endif()
+  endforeach()
+endif()
+
+if(APP_USE_HYBRID_SIGNING)
   set(APP_STORE_FILE "$ENV{STORE_FILE}")
   set(APP_STORE_PASSWORD "$ENV{STORE_PASSWORD}")
   set(APP_KEY_ALIAS_K0 "$ENV{KEY_ALIAS_K0}")
@@ -406,6 +424,10 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND DEFINED ENV{STORE_FILE} AND DEFINED
     set(APP_KEY_PASSWORD "$ENV{STORE_PASSWORD}")
   endif()
 else()
+  if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+    message(STATUS "Release signing environment variables are incomplete; using the debug keystore.")
+  endif()
+
   # Determine the user's home directory based on platform
   if(WIN32)
     set(USER_HOME "$ENV{USERPROFILE}")
@@ -438,7 +460,7 @@ else()
 endif()
 
 # For release builds, use v3.2 signature scheme to sign APK packages
-if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND DEFINED APP_KEY_ALIAS_C_K1 AND DEFINED APP_KEY_ALIAS_PQC_K1 AND DEFINED APP_KEY_LINEAGE_C_K1 AND DEFINED APP_KEY_LINEAGE_PQC_K1)
+if(APP_USE_HYBRID_SIGNING)
   foreach(ABI IN LISTS APP_TARGET_ABIS)
     add_custom_command(
       OUTPUT "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk"
@@ -550,7 +572,7 @@ add_custom_target(install_aab
 add_dependencies(install_aab install_apks_connected_device)
 
 # Create a universal APK set
-if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND DEFINED APP_KEY_ALIAS_C_K1 AND DEFINED APP_KEY_ALIAS_PQC_K1 AND DEFINED APP_KEY_LINEAGE_C_K1 AND DEFINED APP_KEY_LINEAGE_PQC_K1)
+if(APP_USE_HYBRID_SIGNING)
   add_custom_command(
     OUTPUT "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_universal.unsigned.apks"
            "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks"
@@ -609,7 +631,7 @@ endif()
 add_custom_target(create_apks_universal DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks")
 
 # Create an APK set specific to the connected device
-if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug" AND DEFINED APP_KEY_ALIAS_C_K1 AND DEFINED APP_KEY_ALIAS_PQC_K1 AND DEFINED APP_KEY_LINEAGE_C_K1 AND DEFINED APP_KEY_LINEAGE_PQC_K1)
+if(APP_USE_HYBRID_SIGNING)
   add_custom_command(
     OUTPUT "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.unsigned.apks"
            "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.apks"
