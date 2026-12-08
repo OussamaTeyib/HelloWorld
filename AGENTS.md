@@ -212,23 +212,27 @@ All tools must be available on the system `PATH`. For JAR-based tools (`manifest
 
 ### Release signing environment variables
 
-| Variable             | Description                                            |
-|----------------------|--------------------------------------------------------|
-| `STORE_FILE`         | Absolute path to the `.jks` / `.p12` keystore          |
-| `STORE_PASSWORD`     | Keystore password                                      |
-| `KEY_ALIAS_K0`       | K0 signing key alias                                   |
-| `KEY_ALIAS_C_K1`     | Classical K1 signing key alias                         |
-| `KEY_ALIAS_PQC_K1`   | Post-quantum K1 signing key alias                      |
-| `KEY_LINEAGE_C_K1`   | Absolute path to the classical K1 lineage file         |
-| `KEY_LINEAGE_PQC_K1` | Absolute path to the post-quantum K1 lineage file      |
-| `KEY_PASSWORD`       | Key password (falls back to `STORE_PASSWORD` if unset) |
+Shared signing values are defaults for all three signers. Signer-specific values override them.
 
-If none of these are set, the build falls back to the **debug keystore** (
-`~/.android/debug.keystore`), creating it automatically with `keytool` if it does not exist.
+| Variable | Description |
+| --- | --- |
+| `STORE_FILE` | Absolute path to the shared `.jks` / `.p12` keystore |
+| `STORE_PASSWORD` | Shared keystore password |
+| `KEY_PASSWORD` | Optional shared key password |
+| `STORE_FILE_K0` / `STORE_FILE_C_K1` / `STORE_FILE_PQC_K1` | Optional per-signer keystore paths |
+| `STORE_PASSWORD_K0` / `STORE_PASSWORD_C_K1` / `STORE_PASSWORD_PQC_K1` | Optional per-signer keystore passwords |
+| `KEY_PASSWORD_K0` / `KEY_PASSWORD_C_K1` / `KEY_PASSWORD_PQC_K1` | Optional per-signer key passwords |
+| `KEY_ALIAS_K0` | K0 signing key alias |
+| `KEY_ALIAS_C_K1` | Classical K1 signing key alias |
+| `KEY_ALIAS_PQC_K1` | Post-quantum K1 signing key alias |
+| `KEY_LINEAGE_C_K1` | Path to the classical K1 lineage file |
+| `KEY_LINEAGE_PQC_K1` | Path to the post-quantum K1 lineage file |
 
-Release APK packages use an Android `v3.2` hybrid signature with the K0, classical K1, and
-post-quantum K1 signers when all hybrid-signing variables are set. Debug builds use the standard
-single-signer debug keystore.
+Key-password precedence is per-signer `KEY_PASSWORD_*`, then shared `KEY_PASSWORD`, then that
+signer's effective keystore password. Release builds use hybrid signing when all required aliases,
+lineages, keystore paths, and keystore passwords are defined. If required variables are missing,
+they fall back to the single-signer debug keystore (`~/.android/debug.keystore`), creating it with
+`keytool` if needed.
 
 ### Configuring the build
 

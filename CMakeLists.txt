@@ -391,8 +391,6 @@ endforeach()
 set(APP_USE_HYBRID_SIGNING OFF)
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
   set(REQUIRED_SIGNING_ENV_VARS
-    STORE_FILE
-    STORE_PASSWORD
     KEY_ALIAS_K0
     KEY_ALIAS_C_K1
     KEY_ALIAS_PQC_K1
@@ -405,24 +403,37 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
       set(APP_USE_HYBRID_SIGNING OFF)
     endif()
   endforeach()
+
+  foreach(SIGNER K0 C_K1 PQC_K1)
+    foreach(CREDENTIAL STORE_FILE STORE_PASSWORD)
+      set(SIGNER_ENV_VAR "${CREDENTIAL}_${SIGNER}")
+      if(DEFINED ENV{${SIGNER_ENV_VAR}})
+        set(APP_${CREDENTIAL}_${SIGNER} "$ENV{${SIGNER_ENV_VAR}}")
+      elseif(DEFINED ENV{${CREDENTIAL}})
+        set(APP_${CREDENTIAL}_${SIGNER} "$ENV{${CREDENTIAL}}")
+      else()
+        set(APP_USE_HYBRID_SIGNING OFF)
+      endif()
+    endforeach()
+
+    set(SIGNER_KEY_PASSWORD_ENV_VAR "KEY_PASSWORD_${SIGNER}")
+    set(SIGNER_STORE_PASSWORD_VAR "APP_STORE_PASSWORD_${SIGNER}")
+    if(DEFINED ENV{${SIGNER_KEY_PASSWORD_ENV_VAR}})
+      set(APP_KEY_PASSWORD_${SIGNER} "$ENV{${SIGNER_KEY_PASSWORD_ENV_VAR}}")
+    elseif(DEFINED ENV{KEY_PASSWORD})
+      set(APP_KEY_PASSWORD_${SIGNER} "$ENV{KEY_PASSWORD}")
+    elseif(DEFINED ${SIGNER_STORE_PASSWORD_VAR})
+      set(APP_KEY_PASSWORD_${SIGNER} "${${SIGNER_STORE_PASSWORD_VAR}}")
+    endif()
+  endforeach()
 endif()
 
 if(APP_USE_HYBRID_SIGNING)
-  set(APP_STORE_FILE "$ENV{STORE_FILE}")
-  set(APP_STORE_PASSWORD "$ENV{STORE_PASSWORD}")
   set(APP_KEY_ALIAS_K0 "$ENV{KEY_ALIAS_K0}")
   set(APP_KEY_ALIAS_C_K1 "$ENV{KEY_ALIAS_C_K1}")
   set(APP_KEY_ALIAS_PQC_K1 "$ENV{KEY_ALIAS_PQC_K1}")
   set(APP_KEY_LINEAGE_C_K1 "$ENV{KEY_LINEAGE_C_K1}")
   set(APP_KEY_LINEAGE_PQC_K1 "$ENV{KEY_LINEAGE_PQC_K1}")
-
-  # For key password, use KEY_PASSWORD environment variable if provided
-  if(DEFINED ENV{KEY_PASSWORD})
-    set(APP_KEY_PASSWORD "$ENV{KEY_PASSWORD}")
-  # Fallback to keystore password
-  else()
-    set(APP_KEY_PASSWORD "$ENV{STORE_PASSWORD}")
-  endif()
 else()
   if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     message(STATUS "Release signing environment variables are incomplete; using the debug keystore.")
@@ -436,21 +447,21 @@ else()
   endif()
 
   # Use SDK debug keystore
-  set(APP_STORE_FILE "${USER_HOME}/.android/debug.keystore")
-  set(APP_STORE_PASSWORD "android")
+  set(APP_STORE_FILE_K0 "${USER_HOME}/.android/debug.keystore")
+  set(APP_STORE_PASSWORD_K0 "android")
+  set(APP_KEY_PASSWORD_K0 "android")
   set(APP_KEY_ALIAS_K0 "androiddebugkey")
-  set(APP_KEY_PASSWORD "android")
 
   # Create the keystore if it doesn't exist
-  if(NOT EXISTS ${APP_STORE_FILE})
+  if(NOT EXISTS "${APP_STORE_FILE_K0}")
     execute_process(
       COMMAND ${CMAKE_COMMAND} -E make_directory "${USER_HOME}/.android"
       COMMAND keytool
               -genkeypair
-              -keystore ${APP_STORE_FILE}
-              -storepass ${APP_KEY_PASSWORD}
-              -alias ${APP_KEY_ALIAS_K0}
-              -keypass ${APP_KEY_PASSWORD}
+              -keystore "${APP_STORE_FILE_K0}"
+              -storepass "${APP_STORE_PASSWORD_K0}"
+              -alias "${APP_KEY_ALIAS_K0}"
+              -keypass "${APP_KEY_PASSWORD_K0}"
               -dname "CN=Android Debug,O=Android,C=US"
               -keyalg RSA
               -keysize 2048
@@ -466,13 +477,13 @@ if(APP_USE_HYBRID_SIGNING)
       OUTPUT "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk"
              "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk.idsig"
       COMMAND apksigner sign
-              --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-              --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
-              --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-              --ks-key-alias "${APP_KEY_ALIAS_C_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+              --ks "${APP_STORE_FILE_K0}" --ks-pass pass:"${APP_STORE_PASSWORD_K0}"
+              --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD_K0}"
+              --next-signer --ks "${APP_STORE_FILE_C_K1}" --ks-pass pass:"${APP_STORE_PASSWORD_C_K1}"
+              --ks-key-alias "${APP_KEY_ALIAS_C_K1}" --key-pass pass:"${APP_KEY_PASSWORD_C_K1}"
               --signer-lineage "${APP_KEY_LINEAGE_C_K1}" --hybrid-signer-role classical
-              --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-              --ks-key-alias "${APP_KEY_ALIAS_PQC_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+              --next-signer --ks "${APP_STORE_FILE_PQC_K1}" --ks-pass pass:"${APP_STORE_PASSWORD_PQC_K1}"
+              --ks-key-alias "${APP_KEY_ALIAS_PQC_K1}" --key-pass pass:"${APP_KEY_PASSWORD_PQC_K1}"
               --signer-lineage "${APP_KEY_LINEAGE_PQC_K1}" --hybrid-signer-role pqc
               --out "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk"
               "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_${ABI}.aligned.apk"
@@ -488,8 +499,8 @@ else()
       OUTPUT "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk"
              "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk.idsig"
       COMMAND apksigner sign
-              --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-              --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
+              --ks "${APP_STORE_FILE_K0}" --ks-pass pass:"${APP_STORE_PASSWORD_K0}"
+              --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD_K0}"
               --out "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk"
               "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_${ABI}.aligned.apk"
       DEPENDS "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_${ABI}.aligned.apk"
@@ -550,7 +561,8 @@ add_custom_command(
           --overwrite
   # Sign the AAB bundle
   COMMAND jarsigner
-          -keystore "${APP_STORE_FILE}" -storepass "${APP_STORE_PASSWORD}"
+          -keystore "${APP_STORE_FILE_K0}" -storepass "${APP_STORE_PASSWORD_K0}"
+          -keypass "${APP_KEY_PASSWORD_K0}"
           -signedjar "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
           "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}.unsigned.aab"
           "${APP_KEY_ALIAS_K0}"
@@ -597,13 +609,13 @@ if(APP_USE_HYBRID_SIGNING)
             . "${APP_INTERM_DIR}/apk_set/universal"
             -I -tf -e apk -E '*aligned.apk'
             -x apksigner sign
-            --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
-            --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-            --ks-key-alias "${APP_KEY_ALIAS_C_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --ks "${APP_STORE_FILE_K0}" --ks-pass pass:"${APP_STORE_PASSWORD_K0}"
+            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD_K0}"
+            --next-signer --ks "${APP_STORE_FILE_C_K1}" --ks-pass pass:"${APP_STORE_PASSWORD_C_K1}"
+            --ks-key-alias "${APP_KEY_ALIAS_C_K1}" --key-pass pass:"${APP_KEY_PASSWORD_C_K1}"
             --signer-lineage "${APP_KEY_LINEAGE_C_K1}" --hybrid-signer-role classical
-            --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-            --ks-key-alias "${APP_KEY_ALIAS_PQC_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --next-signer --ks "${APP_STORE_FILE_PQC_K1}" --ks-pass pass:"${APP_STORE_PASSWORD_PQC_K1}"
+            --ks-key-alias "${APP_KEY_ALIAS_PQC_K1}" --key-pass pass:"${APP_KEY_PASSWORD_PQC_K1}"
             --signer-lineage "${APP_KEY_LINEAGE_PQC_K1}" --hybrid-signer-role pqc
             --v4-signing-enabled false
             --out {}
@@ -621,8 +633,8 @@ else()
     COMMAND bundletool build-apks
             --bundle="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
             --output="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_universal.apks"
-            --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --ks "${APP_STORE_FILE_K0}" --ks-pass pass:"${APP_STORE_PASSWORD_K0}"
+            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD_K0}"
             --overwrite
     DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
     COMMENT "Creating universal APK set"
@@ -657,13 +669,13 @@ if(APP_USE_HYBRID_SIGNING)
             . "${APP_INTERM_DIR}/apk_set/connected_device"
             -I -tf -e apk -E '*aligned.apk'
             -x apksigner sign
-            --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
-            --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-            --ks-key-alias "${APP_KEY_ALIAS_C_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --ks "${APP_STORE_FILE_K0}" --ks-pass pass:"${APP_STORE_PASSWORD_K0}"
+            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD_K0}"
+            --next-signer --ks "${APP_STORE_FILE_C_K1}" --ks-pass pass:"${APP_STORE_PASSWORD_C_K1}"
+            --ks-key-alias "${APP_KEY_ALIAS_C_K1}" --key-pass pass:"${APP_KEY_PASSWORD_C_K1}"
             --signer-lineage "${APP_KEY_LINEAGE_C_K1}" --hybrid-signer-role classical
-            --next-signer --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-            --ks-key-alias "${APP_KEY_ALIAS_PQC_K1}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --next-signer --ks "${APP_STORE_FILE_PQC_K1}" --ks-pass pass:"${APP_STORE_PASSWORD_PQC_K1}"
+            --ks-key-alias "${APP_KEY_ALIAS_PQC_K1}" --key-pass pass:"${APP_KEY_PASSWORD_PQC_K1}"
             --signer-lineage "${APP_KEY_LINEAGE_PQC_K1}" --hybrid-signer-role pqc
             --v4-signing-enabled false
             --out {}
@@ -681,8 +693,8 @@ else()
     COMMAND bundletool build-apks
             --bundle="${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"
             --output="${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_connected_device.apks"
-            --ks "${APP_STORE_FILE}" --ks-pass pass:"${APP_STORE_PASSWORD}"
-            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD}"
+            --ks "${APP_STORE_FILE_K0}" --ks-pass pass:"${APP_STORE_PASSWORD_K0}"
+            --ks-key-alias "${APP_KEY_ALIAS_K0}" --key-pass pass:"${APP_KEY_PASSWORD_K0}"
             --connected-device
             --overwrite
     DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}.aab"

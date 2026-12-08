@@ -54,6 +54,7 @@ jobs:
         env:
           STORE_FILE: ../../keystore.p12
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS_K0: ${{ secrets.KEY_ALIAS_K0 }}
           KEY_ALIAS_C_K1: ${{ secrets.KEY_ALIAS_C_K1 }}
           KEY_ALIAS_PQC_K1: ${{ secrets.KEY_ALIAS_PQC_K1 }}

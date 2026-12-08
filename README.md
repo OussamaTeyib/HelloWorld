@@ -41,16 +41,26 @@ Before building the project, ensure the following environment variables are set:
 - **ANDROID_HOME** — Path to the Android SDK installation
 - **ANDROID_NDK_HOME** — Path to the Android NDK installation
 
-If you want to use your own signing key for release builds, set the following environment variables:
+If you want to use your own signing keys for release builds, set the following environment variables. The shared keystore and password variables are defaults for all three signers:
 
-- **STORE_FILE** — Path to the keystore
-- **STORE_PASSWORD** — Keystore password
+- **STORE_FILE** — Path to the shared keystore
+- **STORE_PASSWORD** — Shared Keystore password
+- **KEY_PASSWORD** *(optional)* — Shared key password
 - **KEY_ALIAS_K0** — Alias of the K0 signing key
 - **KEY_ALIAS_C_K1** — Alias of the classical K1 signing key
 - **KEY_ALIAS_PQC_K1** — Alias of the post-quantum K1 signing key
 - **KEY_LINEAGE_C_K1** — Path to the classical K1 lineage file
 - **KEY_LINEAGE_PQC_K1** — Path to the post-quantum K1 lineage file
-- **KEY_PASSWORD** *(optional)* — Key password (default: **STORE_PASSWORD**)
+
+Each signer can override the shared keystore and passwords independently:
+
+| Signer | Keystore path | Keystore password | Key password |
+| --- | --- | --- | --- |
+| K0 | `STORE_FILE_K0` | `STORE_PASSWORD_K0` | `KEY_PASSWORD_K0` |
+| Classical K1 | `STORE_FILE_C_K1` | `STORE_PASSWORD_C_K1` | `KEY_PASSWORD_C_K1` |
+| PQC K1 | `STORE_FILE_PQC_K1` | `STORE_PASSWORD_PQC_K1` | `KEY_PASSWORD_PQC_K1` |
+
+Signer-specific values take precedence over shared values. A key password defaults to the shared `KEY_PASSWORD` when set, or otherwise to that signer's effective keystore password.
 
 ### Build Instructions
 
