@@ -44,6 +44,9 @@ else()
   set(APP_LTO ON)
 endif()
 
+# Enable hybrid signing for release builds
+option(ENABLE_HYBRID_SIGNING "Use hybrid signing for release builds when credentials are available" ON)
+
 # Minimum SDK version
 if(DEFINED MIN_SDK)
   set(APP_MIN_SDK ${MIN_SDK})
@@ -387,24 +390,36 @@ foreach(ABI IN LISTS APP_TARGET_ABIS)
   add_custom_target(align_apk_${ABI} ALL DEPENDS "${APP_INTERM_DIR}/${APP_OUTPUT_NAME}_${ABI}.aligned.apk")
 endforeach()
 
-# For release builds, Use credentials from environment variables if provided
+set(APP_USE_PRODUCTION_SIGNING OFF)
 set(APP_USE_HYBRID_SIGNING OFF)
+
+# For release builds, use credentials from environment variables if provided
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
-  set(REQUIRED_SIGNING_ENV_VARS
-    KEY_ALIAS_K0
-    KEY_ALIAS_C_K1
-    KEY_ALIAS_PQC_K1
-    KEY_LINEAGE_C_K1
-    KEY_LINEAGE_PQC_K1
-  )
-  set(APP_USE_HYBRID_SIGNING ON)
+  set(APP_USE_PRODUCTION_SIGNING ON)
+
+  if(ENABLE_HYBRID_SIGNING)
+    set(REQUIRED_SIGNING_ENV_VARS
+      KEY_ALIAS_K0
+      KEY_ALIAS_C_K1
+      KEY_ALIAS_PQC_K1
+      KEY_LINEAGE_C_K1
+      KEY_LINEAGE_PQC_K1
+    )
+    set(SIGNERS K0 C_K1 PQC_K1)
+  else()
+    set(REQUIRED_SIGNING_ENV_VARS KEY_ALIAS_K0)
+    set(SIGNERS K0)
+  endif()
+
+  # Check if all required signing environment variables are defined
   foreach(ENV_VAR IN LISTS REQUIRED_SIGNING_ENV_VARS)
     if(NOT DEFINED ENV{${ENV_VAR}})
-      set(APP_USE_HYBRID_SIGNING OFF)
+      set(APP_USE_PRODUCTION_SIGNING OFF)
     endif()
   endforeach()
 
-  foreach(SIGNER K0 C_K1 PQC_K1)
+  # Check if signing credentials are provided for each signer
+  foreach(SIGNER IN LISTS SIGNERS)
     foreach(CREDENTIAL STORE_FILE STORE_PASSWORD)
       set(SIGNER_ENV_VAR "${CREDENTIAL}_${SIGNER}")
       if(DEFINED ENV{${SIGNER_ENV_VAR}})
@@ -412,7 +427,7 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
       elseif(DEFINED ENV{${CREDENTIAL}})
         set(APP_${CREDENTIAL}_${SIGNER} "$ENV{${CREDENTIAL}}")
       else()
-        set(APP_USE_HYBRID_SIGNING OFF)
+        set(APP_USE_PRODUCTION_SIGNING OFF)
       endif()
     endforeach()
 
@@ -426,19 +441,24 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
       set(APP_KEY_PASSWORD_${SIGNER} "${${SIGNER_STORE_PASSWORD_VAR}}")
     endif()
   endforeach()
-endif()
 
-if(APP_USE_HYBRID_SIGNING)
-  set(APP_KEY_ALIAS_K0 "$ENV{KEY_ALIAS_K0}")
-  set(APP_KEY_ALIAS_C_K1 "$ENV{KEY_ALIAS_C_K1}")
-  set(APP_KEY_ALIAS_PQC_K1 "$ENV{KEY_ALIAS_PQC_K1}")
-  set(APP_KEY_LINEAGE_C_K1 "$ENV{KEY_LINEAGE_C_K1}")
-  set(APP_KEY_LINEAGE_PQC_K1 "$ENV{KEY_LINEAGE_PQC_K1}")
-else()
-  if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+  if(APP_USE_PRODUCTION_SIGNING)
+    set(APP_KEY_ALIAS_K0 "$ENV{KEY_ALIAS_K0}")
+
+    if(ENABLE_HYBRID_SIGNING)
+      set(APP_USE_HYBRID_SIGNING ON)
+      set(APP_KEY_ALIAS_C_K1 "$ENV{KEY_ALIAS_C_K1}")
+      set(APP_KEY_ALIAS_PQC_K1 "$ENV{KEY_ALIAS_PQC_K1}")
+      set(APP_KEY_LINEAGE_C_K1 "$ENV{KEY_LINEAGE_C_K1}")
+      set(APP_KEY_LINEAGE_PQC_K1 "$ENV{KEY_LINEAGE_PQC_K1}")
+    endif()
+  else()
     message(STATUS "Release signing environment variables are incomplete; using the debug keystore.")
   endif()
+endif()
 
+# Set up the debug keystore for debug builds or when production credentials are not available
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR NOT APP_USE_PRODUCTION_SIGNING)
   # Determine the user's home directory based on platform
   if(WIN32)
     set(USER_HOME "$ENV{USERPROFILE}")

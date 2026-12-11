@@ -41,18 +41,23 @@ Before building the project, ensure the following environment variables are set:
 - **ANDROID_HOME** — Path to the Android SDK installation
 - **ANDROID_NDK_HOME** — Path to the Android NDK installation
 
-If you want to use your own signing keys for release builds, set the following environment variables. The shared keystore and password variables are defaults for all three signers:
+If you want to use your own signing keys for release builds, start with these signing variables:
 
-- **STORE_FILE** — Path to the shared keystore
-- **STORE_PASSWORD** — Shared Keystore password
-- **KEY_PASSWORD** *(optional)* — Shared key password
+- **STORE_FILE** — Path to the keystore
+- **STORE_PASSWORD** — Keystore password
+- **KEY_PASSWORD** *(optional)* — Key password; defaults to `STORE_PASSWORD`
 - **KEY_ALIAS_K0** — Alias of the K0 signing key
+
+Hybrid signing uses the Android v3.2 signature scheme and is enabled by default. To use only the classical K0 production key instead, configure CMake with `-DENABLE_HYBRID_SIGNING=OFF`.
+
+If hybrid signing is enabled, the following additional variables are required:
+
 - **KEY_ALIAS_C_K1** — Alias of the classical K1 signing key
 - **KEY_ALIAS_PQC_K1** — Alias of the post-quantum K1 signing key
 - **KEY_LINEAGE_C_K1** — Path to the classical K1 lineage file
 - **KEY_LINEAGE_PQC_K1** — Path to the post-quantum K1 lineage file
 
-Each signer can override the shared keystore and passwords independently:
+When hybrid signing is enabled, the base keystore and passwords above act as shared defaults for all signers. Each signer can override them independently:
 
 | Signer | Keystore path | Keystore password | Key password |
 | --- | --- | --- | --- |
@@ -99,7 +104,8 @@ Then, choose your preferred workflow:
          [-DVERSION_NAME=<Version_Name>] \
          [-DOUTPUT_NAME=<Output_Name>] \
          [-DLIB_NAME=<Lib_Name>] \
-         [-DUSER=<User>]
+         [-DUSER=<User>] \
+         [-DENABLE_HYBRID_SIGNING=<ON|OFF>]
    ```
 
    **Explanation of parameters**:
@@ -118,6 +124,7 @@ Then, choose your preferred workflow:
    - `-DOUTPUT_NAME=<Output_Name>` *(optional)* — App output file name (default: `HelloWorld_v<Version_Name>`)
    - `-DLIB_NAME=<Lib_Name>` *(optional)* — Native library name (default: `main`)
    - `-DUSER=<User>` *(optional)* — Installation scope. Options: `current`, `all`, or a specific user ID (default: `current`)
+   - `-DENABLE_HYBRID_SIGNING=<ON|OFF>` *(optional)* — Enable or disable hybrid signing (default: `ON`)
 
    **Build types comparison**:
 

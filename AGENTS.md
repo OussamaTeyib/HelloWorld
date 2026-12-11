@@ -234,6 +234,12 @@ lineages, keystore paths, and keystore passwords are defined. If required variab
 they fall back to the single-signer debug keystore (`~/.android/debug.keystore`), creating it with
 `keytool` if needed.
 
+To explicitly use only the classical K0 production key for a release build, configure with
+`-DENABLE_HYBRID_SIGNING=OFF`. This requires `KEY_ALIAS_K0` and K0 keystore credentials
+(`STORE_FILE_K0` / `STORE_PASSWORD_K0`, or the shared `STORE_FILE` / `STORE_PASSWORD`). C_K1 and
+PQC_K1 credentials and lineages are ignored in this mode. The option defaults to `ON` and does not
+change debug signing.
+
 ### Configuring the build
 
 ```bash
