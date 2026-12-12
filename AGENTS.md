@@ -210,36 +210,52 @@ All tools must be available on the system `PATH`. For JAR-based tools (`manifest
 | `ANDROID_HOME`     | Path to the Android SDK installation (CMake fails fatally if unset) |
 | `ANDROID_NDK_HOME` | Path to the Android NDK installation (CMake fails fatally if unset) |
 
-### Release signing environment variables
+### Release signing
 
-Shared signing values are defaults for all three signers. Signer-specific values override them.
+Release builds are signed with the keys you provide through environment variables. If required variables are missing, the build does not fail: it prints a status message and falls back to the single-signer debug keystore (`~/.android/debug.keystore`), which is created with `keytool` if needed. Debug builds always use the debug keystore.
+
+#### Signing modes
+
+| Mode | Used when | Signers |
+| --- | --- | --- |
+| Hybrid (APK signature scheme v3.2) | Release build, `ENABLE_HYBRID_SIGNING=ON` (default) and all hybrid variables are set | K0, C_K1, PQC_K1 |
+| K0 only | Release build, `-DENABLE_HYBRID_SIGNING=OFF` and the K0 variables are set | K0 |
+| Debug | Debug build, or a release build with missing variables | Debug key |
+
+- **K0** — The classical production key.
+- **C_K1** — The classical K1 key, linked to K0 through a lineage file.
+- **PQC_K1** — The post-quantum K1 key, linked to K0 through a lineage file.
+
+#### Environment variables
+
+Shared values are defaults for all signers. Signer-specific values override them.
 
 | Variable | Description |
 | --- | --- |
-| `STORE_FILE` | Absolute path to the shared `.jks` / `.p12` keystore |
+| `STORE_FILE` | Shared `.jks` / `.p12` keystore path (absolute) |
 | `STORE_PASSWORD` | Shared keystore password |
 | `KEY_PASSWORD` | Optional shared key password |
-| `STORE_FILE_K0` / `STORE_FILE_C_K1` / `STORE_FILE_PQC_K1` | Optional per-signer keystore paths |
-| `STORE_PASSWORD_K0` / `STORE_PASSWORD_C_K1` / `STORE_PASSWORD_PQC_K1` | Optional per-signer keystore passwords |
-| `KEY_PASSWORD_K0` / `KEY_PASSWORD_C_K1` / `KEY_PASSWORD_PQC_K1` | Optional per-signer key passwords |
-| `KEY_ALIAS` | Default K0 signing alias; `KEY_ALIAS_K0` takes precedence when both are set |
-| `KEY_ALIAS_K0` | K0 signing key alias |
-| `KEY_ALIAS_C_K1` | Classical K1 signing key alias |
-| `KEY_ALIAS_PQC_K1` | Post-quantum K1 signing key alias |
-| `KEY_LINEAGE_C_K1` | Path to the classical K1 lineage file |
-| `KEY_LINEAGE_PQC_K1` | Path to the post-quantum K1 lineage file |
+| `STORE_FILE_<SIGNER>` | Optional per-signer keystore path |
+| `STORE_PASSWORD_<SIGNER>` | Optional per-signer keystore password |
+| `KEY_PASSWORD_<SIGNER>` | Optional per-signer key password |
+| `KEY_ALIAS` | Default K0 key alias; `KEY_ALIAS_K0` takes precedence when both are set |
+| `KEY_ALIAS_K0` | K0 key alias |
+| `KEY_ALIAS_C_K1` / `KEY_ALIAS_PQC_K1` | K1 key aliases (hybrid only) |
+| `KEY_LINEAGE_C_K1` / `KEY_LINEAGE_PQC_K1` | Paths to the K1 lineage files (hybrid only) |
 
-Key-password precedence is per-signer `KEY_PASSWORD_*`, then shared `KEY_PASSWORD`, then that
-signer's effective keystore password. Release builds use hybrid signing when all required aliases,
-lineages, keystore paths, and keystore passwords are defined. If required variables are missing,
-they fall back to the single-signer debug keystore (`~/.android/debug.keystore`), creating it with
-`keytool` if needed.
+`<SIGNER>` is `K0`, `C_K1` or `PQC_K1`. Each signer in use needs a keystore path and password, from its own variable or the shared one, so the shared `STORE_FILE` and `STORE_PASSWORD` can be omitted only if every signer defines its own. Key-password precedence is `KEY_PASSWORD_<SIGNER>`, then `KEY_PASSWORD`, then that signer's keystore password.
 
-To explicitly use only the classical K0 production key for a release build, configure with
-`-DENABLE_HYBRID_SIGNING=OFF`. This requires either `KEY_ALIAS` or `KEY_ALIAS_K0`, plus K0 keystore credentials
-(`STORE_FILE_K0` / `STORE_PASSWORD_K0`, or the shared `STORE_FILE` / `STORE_PASSWORD`). C_K1 and
-PQC_K1 credentials and lineages are ignored in this mode. The option defaults to `ON` and does not
-change debug signing.
+#### Hybrid signing
+
+Hybrid signing requires all of the following:
+
+- `KEY_ALIAS` or `KEY_ALIAS_K0`, `KEY_ALIAS_C_K1` and `KEY_ALIAS_PQC_K1`
+- `KEY_LINEAGE_C_K1` and `KEY_LINEAGE_PQC_K1`
+- A keystore path and password for each of the three signers
+
+APKs are signed with `apksigner` using `--next-signer`, `--signer-lineage` and `--hybrid-signer-role`. The universal and connected-device APK sets are unpacked, aligned, signed APK by APK and repacked, which requires `fd`, `zip`, `unzip` and Build-Tools with v3.2 support.
+
+To sign with K0 only, configure with `-DENABLE_HYBRID_SIGNING=OFF`. This requires `KEY_ALIAS` or `KEY_ALIAS_K0` plus K0 keystore credentials (`STORE_FILE_K0` and `STORE_PASSWORD_K0`, or the shared pair). C_K1 and PQC_K1 credentials and lineages are ignored. The option defaults to `ON` and does not affect debug signing.
 
 ### Configuring the build
 
@@ -258,8 +274,8 @@ cmake -B <Build-Directory> \
       [-DVERSION_NAME=<string>] \
       [-DOUTPUT_NAME=<string>] \
       [-DLIB_NAME=<string>] \
-      [-DENABLE_HYBRID_SIGNING=<ON|OFF>] \
-      [-DUSER=<current|all|uid>]
+      [-DUSER=<current|all|uid>] \
+      [-DENABLE_HYBRID_SIGNING=<ON|OFF>]
 ```
 
 All `-D` options are optional; defaults are documented in `CMakeLists.txt`. `Build` is the

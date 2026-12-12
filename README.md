@@ -17,7 +17,7 @@ This is a simple Android application written in C that displays **"Hello, world!
 Before you begin, ensure you have the following installed:
 
 - **Java Development Kit (JDK)** — JDK 17 or higher
-- **Android SDK**
+- **Android SDK** — Build-Tools version 37.0.0 or higher (required for APK signature scheme v3.2 signing)
 - **Android NDK** version 28.2.13676358 or newer
 - **[Android Manifest Merger](https://github.com/distriqt/android-manifest-merger)**
 - **CMake** version 3.25.0 or higher
@@ -41,32 +41,44 @@ Before building the project, ensure the following environment variables are set:
 - **ANDROID_HOME** — Path to the Android SDK installation
 - **ANDROID_NDK_HOME** — Path to the Android NDK installation
 
-If you want to use your own signing keys for release builds, set the following environment variables:
+### Release signing
+
+Release builds are signed with the keys you provide through environment variables. If they are not set, the build falls back to the debug keystore (`~/.android/debug.keystore`), which is created automatically if it doesn't exist. Debug builds always use the debug keystore.
+
+To sign with your own key, set the following environment variables:
 
 - **STORE_FILE** — Path to the keystore
 - **STORE_PASSWORD** — Keystore password
-- **KEY_PASSWORD** *(optional)* — Key password (default: **STORE_PASSWORD**)
 - **KEY_ALIAS** — Alias of the key in the keystore
+- **KEY_PASSWORD** *(optional)* — Key password (default: **STORE_PASSWORD**)
 
-Hybrid signing uses the Android v3.2 signature scheme and is enabled by default. To use only the classical production key instead, configure CMake with `-DENABLE_HYBRID_SIGNING=OFF`.
+#### Hybrid signing (APK signature scheme v3.2)
 
-If hybrid signing is enabled, set the following additional environment variables:
+Release builds use hybrid signing with the APK signature scheme v3.2 by default. The APK is signed with three keys, each identified by a signer name:
 
-- **KEY_ALIAS_K0** *(Optional)* — Alias of the classical K0 signing key (default: **KEY_ALIAS**)
-- **KEY_ALIAS_C_K1** — Alias of the classical K1 signing key
-- **KEY_ALIAS_PQC_K1** — Alias of the post-quantum K1 signing key
+- **K0** — The classical production key. This is the key configured in the section above.
+- **C_K1** — The classical K1 key, linked to K0 through a lineage file.
+- **PQC_K1** — The post-quantum K1 key, linked to K0 through a lineage file.
+
+Set these additional variables:
+
+- **KEY_ALIAS_C_K1** — Alias of the classical K1 key
+- **KEY_ALIAS_PQC_K1** — Alias of the post-quantum K1 key
 - **KEY_LINEAGE_C_K1** — Path to the classical K1 lineage file
 - **KEY_LINEAGE_PQC_K1** — Path to the post-quantum K1 lineage file
+- **KEY_ALIAS_K0** *(optional)* — Alias of the K0 key (default: **KEY_ALIAS**)
 
-The base keystore and passwords above act as shared defaults for all signers. Each signer can override them independently:
+If any required variable is missing, the build falls back to the debug keystore.
 
-| Signer | Keystore path | Keystore password | Key password |
-| --- | --- | --- | --- |
-| K0 | `STORE_FILE_K0` | `STORE_PASSWORD_K0` | `KEY_PASSWORD_K0` |
-| Classical K1 | `STORE_FILE_C_K1` | `STORE_PASSWORD_C_K1` | `KEY_PASSWORD_C_K1` |
-| PQC K1 | `STORE_FILE_PQC_K1` | `STORE_PASSWORD_PQC_K1` | `KEY_PASSWORD_PQC_K1` |
+##### Per-signer keystores
 
-Signer-specific values take precedence over shared values. A key password defaults to the shared `KEY_PASSWORD` when set, or otherwise to that signer's effective keystore password.
+**STORE_FILE**, **STORE_PASSWORD** and **KEY_PASSWORD** are shared defaults for all signers. To override them for a signer, append its name to the variable, for example `STORE_FILE_C_K1`, `STORE_PASSWORD_PQC_K1` or `KEY_PASSWORD_K0`.
+
+Signer-specific values take precedence over shared ones. A key password defaults to the shared `KEY_PASSWORD`, then to that signer's keystore password.
+
+##### Disabling hybrid signing
+
+To sign with K0 only, configure CMake with `-DENABLE_HYBRID_SIGNING=OFF`. The K0 variables (or the shared ones) are then the only ones required, and the K1 variables and lineage files are ignored.
 
 ### Build Instructions
 
