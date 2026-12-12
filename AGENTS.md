@@ -222,6 +222,7 @@ Shared signing values are defaults for all three signers. Signer-specific values
 | `STORE_FILE_K0` / `STORE_FILE_C_K1` / `STORE_FILE_PQC_K1` | Optional per-signer keystore paths |
 | `STORE_PASSWORD_K0` / `STORE_PASSWORD_C_K1` / `STORE_PASSWORD_PQC_K1` | Optional per-signer keystore passwords |
 | `KEY_PASSWORD_K0` / `KEY_PASSWORD_C_K1` / `KEY_PASSWORD_PQC_K1` | Optional per-signer key passwords |
+| `KEY_ALIAS` | Default K0 signing alias; `KEY_ALIAS_K0` takes precedence when both are set |
 | `KEY_ALIAS_K0` | K0 signing key alias |
 | `KEY_ALIAS_C_K1` | Classical K1 signing key alias |
 | `KEY_ALIAS_PQC_K1` | Post-quantum K1 signing key alias |
@@ -235,7 +236,7 @@ they fall back to the single-signer debug keystore (`~/.android/debug.keystore`)
 `keytool` if needed.
 
 To explicitly use only the classical K0 production key for a release build, configure with
-`-DENABLE_HYBRID_SIGNING=OFF`. This requires `KEY_ALIAS_K0` and K0 keystore credentials
+`-DENABLE_HYBRID_SIGNING=OFF`. This requires either `KEY_ALIAS` or `KEY_ALIAS_K0`, plus K0 keystore credentials
 (`STORE_FILE_K0` / `STORE_PASSWORD_K0`, or the shared `STORE_FILE` / `STORE_PASSWORD`). C_K1 and
 PQC_K1 credentials and lineages are ignored in this mode. The option defaults to `ON` and does not
 change debug signing.
@@ -257,6 +258,7 @@ cmake -B <Build-Directory> \
       [-DVERSION_NAME=<string>] \
       [-DOUTPUT_NAME=<string>] \
       [-DLIB_NAME=<string>] \
+      [-DENABLE_HYBRID_SIGNING=<ON|OFF>] \
       [-DUSER=<current|all|uid>]
 ```
 
@@ -269,16 +271,16 @@ recommended directory name. `Debug` is the default build type if `-DCMAKE_BUILD_
 `Release` (standard optimization flags). Both behave identically for all custom targets below — the
 > difference is only in the NDK toolchain compilation flags.
 
-| Behaviour                                    | Debug | Release                        | MinSizeRel                     | RelWithDebInfo                 |
-|----------------------------------------------|-------|--------------------------------|--------------------------------|--------------------------------|
-| Link-time optimization                       | ❌     | ✅                              | ✅                              | ✅                              |
-| Debug symbols stripped                       | ❌     | ✅                              | ✅                              | ❌                              |
-| Debug symbols packaged                       | ❌     | ✅                              | ✅                              | ❌                              |
-| Debug manifest overlay                       | ✅     | ❌                              | ❌                              | ❌                              |
-| `HardcodedDebugMode` lint warning suppressed | ✅     | ❌                              | ❌                              | ❌                              |
-| Resource optimisation                        | ❌     | ✅                              | ✅                              | ✅                              |
-| APK Zopfli recompression                     | ❌     | ✅                              | ✅                              | ✅                              |
-| Signing keystore                             | Debug | Production (or debug fallback) | Production (or debug fallback) | Production (or debug fallback) |
+| Behaviour | Debug | Release | MinSizeRel | RelWithDebInfo |
+| --- | --- | --- | --- | --- |
+| Link-time optimization | ❌ | ✅ | ✅ | ✅ |
+| Debug symbols stripped | ❌ | ✅ | ✅ | ❌ |
+| Debug symbols packaged | ❌ | ✅ | ✅ | ❌ |
+| Debug manifest overlay | ✅ | ❌ | ❌ | ❌ |
+| `HardcodedDebugMode` lint warning suppressed | ✅ | ❌ | ❌ | ❌ |
+| Resource optimisation | ❌ | ✅ | ✅ | ✅ |
+| APK Zopfli recompression | ❌ | ✅ | ✅ | ✅ |
+| Signing keystore | Debug | Production (or debug fallback) | Production (or debug fallback) | Production (or debug fallback) |
 
 ### CMake build targets
 
@@ -352,11 +354,10 @@ cmake --build <Build-Directory> --target clean
 ### C code (`app/src/main/c/`)
 
 - **Style**: Follow the existing style in `main.c`:
-    - 4-space indentation (no tabs).
-    - `const` whenever a variable is not reassigned.
-    - Guard all public utility functions against invalid input (null pointers, non-positive
-      dimensions, etc.).
-    - Keep the render loop free of heap allocations.
+  - 4-space indentation (no tabs).
+  - `const` whenever a variable is not reassigned.
+  - Guard all public utility functions against invalid input (null pointers, non-positive dimensions, etc.).
+  - Keep the render loop free of heap allocations.
 - **Comments**: Use `//` line comments for inline explanations; keep them concise and accurate.
 
 ### CMake

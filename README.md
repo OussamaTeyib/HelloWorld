@@ -41,23 +41,24 @@ Before building the project, ensure the following environment variables are set:
 - **ANDROID_HOME** — Path to the Android SDK installation
 - **ANDROID_NDK_HOME** — Path to the Android NDK installation
 
-If you want to use your own signing keys for release builds, start with these signing variables:
+If you want to use your own signing keys for release builds, set the following environment variables:
 
 - **STORE_FILE** — Path to the keystore
 - **STORE_PASSWORD** — Keystore password
-- **KEY_PASSWORD** *(optional)* — Key password; defaults to `STORE_PASSWORD`
-- **KEY_ALIAS_K0** — Alias of the K0 signing key
+- **KEY_PASSWORD** *(optional)* — Key password (default: **STORE_PASSWORD**)
+- **KEY_ALIAS** — Alias of the key in the keystore
 
-Hybrid signing uses the Android v3.2 signature scheme and is enabled by default. To use only the classical K0 production key instead, configure CMake with `-DENABLE_HYBRID_SIGNING=OFF`.
+Hybrid signing uses the Android v3.2 signature scheme and is enabled by default. To use only the classical production key instead, configure CMake with `-DENABLE_HYBRID_SIGNING=OFF`.
 
-If hybrid signing is enabled, the following additional variables are required:
+If hybrid signing is enabled, set the following additional environment variables:
 
+- **KEY_ALIAS_K0** *(Optional)* — Alias of the classical K0 signing key (default: **KEY_ALIAS**)
 - **KEY_ALIAS_C_K1** — Alias of the classical K1 signing key
 - **KEY_ALIAS_PQC_K1** — Alias of the post-quantum K1 signing key
 - **KEY_LINEAGE_C_K1** — Path to the classical K1 lineage file
 - **KEY_LINEAGE_PQC_K1** — Path to the post-quantum K1 lineage file
 
-When hybrid signing is enabled, the base keystore and passwords above act as shared defaults for all signers. Each signer can override them independently:
+The base keystore and passwords above act as shared defaults for all signers. Each signer can override them independently:
 
 | Signer | Keystore path | Keystore password | Key password |
 | --- | --- | --- | --- |
@@ -247,8 +248,8 @@ Then, choose your preferred workflow:
 
 This project includes shared **Run Configurations** in the `.run/` directory, allowing you to build and deploy directly from the IDE.
 
-1.  **Configure**: Run one of the `Configure (*)` tasks (e.g., `Configure (Debug)`) to generate the `Build` directory with the desired build type.
-2.  **Build/Install**: Use the `Build` configuration or any target-specific configuration (e.g., `Install_APK_Universal`) to execute CMake targets.
+1. **Configure**: Run one of the `Configure (*)` tasks (e.g., `Configure (Debug)`) to generate the `Build` directory with the desired build type.
+2. **Build/Install**: Use the `Build` configuration or any target-specific configuration (e.g., `Install_APK_Universal`) to execute CMake targets.
 
 > [!TIP]
 > All build and utility configurations are agnostic to the build type; they simply operate on the `Build` directory. Switch build types by running a different `Configure` task.

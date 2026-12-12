@@ -399,24 +399,29 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
 
   if(ENABLE_HYBRID_SIGNING)
     set(REQUIRED_SIGNING_ENV_VARS
-      KEY_ALIAS_K0
       KEY_ALIAS_C_K1
       KEY_ALIAS_PQC_K1
       KEY_LINEAGE_C_K1
       KEY_LINEAGE_PQC_K1
     )
     set(SIGNERS K0 C_K1 PQC_K1)
+
+    foreach(ENV_VAR IN LISTS REQUIRED_SIGNING_ENV_VARS)
+      if(NOT DEFINED ENV{${ENV_VAR}})
+        set(APP_USE_PRODUCTION_SIGNING OFF)
+      endif()
+    endforeach()
   else()
-    set(REQUIRED_SIGNING_ENV_VARS KEY_ALIAS_K0)
     set(SIGNERS K0)
   endif()
 
-  # Check if all required signing environment variables are defined
-  foreach(ENV_VAR IN LISTS REQUIRED_SIGNING_ENV_VARS)
-    if(NOT DEFINED ENV{${ENV_VAR}})
-      set(APP_USE_PRODUCTION_SIGNING OFF)
-    endif()
-  endforeach()
+  if(DEFINED ENV{KEY_ALIAS_K0})
+    set(APP_KEY_ALIAS_K0 "$ENV{KEY_ALIAS_K0}")
+  elseif(DEFINED ENV{KEY_ALIAS})
+    set(APP_KEY_ALIAS_K0 "$ENV{KEY_ALIAS}")
+  else()
+    set(APP_USE_PRODUCTION_SIGNING OFF)
+  endif()
 
   # Check if signing credentials are provided for each signer
   foreach(SIGNER IN LISTS SIGNERS)
@@ -443,8 +448,6 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
   endforeach()
 
   if(APP_USE_PRODUCTION_SIGNING)
-    set(APP_KEY_ALIAS_K0 "$ENV{KEY_ALIAS_K0}")
-
     if(ENABLE_HYBRID_SIGNING)
       set(APP_USE_HYBRID_SIGNING ON)
       set(APP_KEY_ALIAS_C_K1 "$ENV{KEY_ALIAS_C_K1}")
@@ -490,7 +493,7 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR NOT APP_USE_PRODUCTION_SIGNING)
   endif()
 endif()
 
-# For release builds, use v3.2 signature scheme to sign APK packages
+# Use v3.2 signature scheme to sign APK packages when enabled
 if(APP_USE_HYBRID_SIGNING)
   foreach(ABI IN LISTS APP_TARGET_ABIS)
     add_custom_command(
@@ -512,7 +515,6 @@ if(APP_USE_HYBRID_SIGNING)
     )
     add_custom_target(sign_apk_${ABI} ALL DEPENDS "${APP_OUTPUT_DIR}/${APP_OUTPUT_NAME}_${ABI}.apk")
   endforeach()
-# For debug builds, use debug keystore
 else()
   foreach(ABI IN LISTS APP_TARGET_ABIS)
     add_custom_command(
